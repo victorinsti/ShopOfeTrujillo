@@ -1299,6 +1299,55 @@ button{
     }
 }
 
+.regalitosdic {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 15px 30px;
+    background: linear-gradient(135deg, #ff4fa3, #e60073, #c90062);
+    color: #fff !important;
+    font-size: 16px;
+    font-weight: 800;
+    text-decoration: none !important;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    border-radius: 50px;
+    border: 2px solid #ffacd2;
+    box-shadow: 0 5px 18px rgba(230, 0, 115, 0.35);
+    cursor: pointer;
+    transition: all 0.3s ease;
+    animation: latidoRegalitos 2s infinite;
+}
+
+.regalitosdic:hover {
+    background: linear-gradient(135deg, #ff80bb, #e60073);
+    transform: translateY(-4px) scale(1.04);
+    box-shadow: 0 9px 25px rgba(230, 0, 115, 0.45);
+    color: #fff !important;
+}
+
+.regalitosdic:active {
+    transform: scale(0.96);
+}
+
+@keyframes latidoRegalitos {
+    0%, 100% {
+        box-shadow: 0 5px 18px rgba(230, 0, 115, 0.35);
+    }
+    50% {
+        box-shadow: 0 5px 25px rgba(230, 0, 115, 0.65);
+    }
+}
+
+@media (max-width: 600px) {
+    .regalitosdic {
+        width: 100%;
+        padding: 14px 20px;
+        font-size: 14px;
+    }
+}
+
 </style>
 
 <script>
@@ -1337,8 +1386,8 @@ if(acceso!=="ok"){
 </div>
 <br>
 <a href="Regalitos Shop Ofe Trujillo (1).html" class="regalitosdic">
-                            REGISTRAR REGALOS
-                        </a>
+    🎁 REGISTRAR REGALOS 🎄
+</a>
 <br>
 
 <div class="card">
