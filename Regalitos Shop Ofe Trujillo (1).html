@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Regalitos Shop Ofe Trujillo</title>
+<meta name="claude:search" content="Registro de las personas que ya llevan regalitos de Shop Ofe Trujillo. Se anota el nombre y de dónde son, se busca, se cuenta y se puede borrar. Estilo boutique en fucsia, blanco y dorado.">
+<link id="fuente" href="https://fonts.googleapis.com/css2?family=Gloock&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
+<style id="estilo">
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#fff5fa;--card:#fff;--ink:#3d0a26;--pink:#d6006d;--gold:#c99a2e;--on:#fff}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#1f0714;--card:#321022;--ink:#ffe8f3;--pink:#ff4fa3;--gold:#e6bd5c;--on:#24000f}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#1f0714;--card:#321022;--ink:#ffe8f3;--pink:#ff4fa3;--gold:#e6bd5c;--on:#24000f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif}
+main{max-width:34rem;margin:auto;padding:1.5rem 1rem}
+h1{font:2.2rem/1.1 Gloock,Georgia,serif;color:var(--pink);margin:0 0 .4rem}
+header{border-bottom:3px double var(--gold);padding-bottom:1rem;margin-bottom:1.2rem}
+p{margin:.3rem 0}
+label{display:block;font-weight:600;margin:.8rem 0 .25rem}
+input{width:100%;font:inherit;padding:.75rem;border:1.5px solid var(--gold);border-radius:.5rem;background:var(--card);color:var(--ink)}
+button{font:inherit;font-weight:600;border:0;border-radius:2rem;cursor:pointer;padding:.8rem 1.2rem;background:var(--pink);color:var(--on)}
+#acciones{display:flex;gap:.45rem;align-items:center;flex-wrap:wrap}
+li button.editar{color:var(--gold)}
+li button:disabled{opacity:.5;cursor:not-allowed}
+#cancelar{display:none;background:#777}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#guardar{width:100%;margin-top:1rem}
+h2{font:1.4rem Gloock,Georgia,serif;margin:2rem 0 .6rem}
+ul{list-style:none;padding:0}
+li{display:flex;gap:.8rem;align-items:center;background:var(--card);margin:.6rem 0;padding:.8rem 1rem;border-left:6px solid var(--pink);border-radius:.3rem 1.5rem 1.5rem .3rem}
+li::before{content:"";flex:none;width:.7rem;height:.7rem;border-radius:50%;border:2px solid var(--gold)}
+li div{flex:1;min-width:0;overflow-wrap:anywhere}
+li small{display:block}
+li button{background:none;color:var(--pink);padding:.4rem}
+</style>
+</head>
+<body>
+<template id="t"><main>
+<header>
+<h1>Regalitos de Shop Ofe Trujillo</h1>
+<p>Anota a cada persona que ya lleva su regalito.</p>
+</header>
+<form id="f">
+<label for="n">Nombre</label><input id="n" maxlength="80" required autocomplete="off">
+<label for="l">¿De dónde es?</label><input id="l" maxlength="80" required autocomplete="off" placeholder="Ciudad, colonia o municipio">
+<div id="acciones"><button id="guardar" type="submit" disabled>Guardar registro</button><button id="cancelar" type="button">Cancelar edición</button></div>
+<p id="msg" role="status">Conectando con Firebase…</p>
+</form>
+<h2 id="total">Registrados</h2>
+<label for="q">🔍 Buscar cliente</label><input id="q" type="search" placeholder="Escribe el nombre o de dónde es" autocomplete="off">
+<ul id="lista"></ul>
+</main></template>
+<script type="module" id="app">
+import { db } from "./firebase.js";
+import {
+  collection, addDoc, updateDoc, deleteDoc, doc,
+  onSnapshot, query, orderBy
+} from "https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js";
+
+document.body.prepend(document.getElementById('t').content.cloneNode(true));
+const $ = id => document.getElementById(id);
+const registrosRef = collection(db, "regalitos");
+let datos = [], editandoId = null, borrarId = null, unsubscribe = null;
+const say = t => $('msg').textContent = t;
+
+// Esta página se abre desde el panel del personal.
+if (sessionStorage.getItem("acceso") !== "ok") {
+  window.location.href = "acceso.html";
+}
+
+function fechaLegible(valor) {
+  const fecha = valor?.toDate ? valor.toDate() : new Date(valor || Date.now());
+  return fecha.toLocaleDateString('es-MX');
+}
+function normalizar(t) {
+  return String(t || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+}
+function limpiarEdicion() {
+  editandoId = null;
+  $('f').reset();
+  $('guardar').textContent = 'Guardar registro';
+  $('cancelar').style.display = 'none';
+}
+function pintar() {
+  const q = normalizar($('q').value.trim());
+  $('total').textContent = 'Registrados: ' + datos.length;
+  $('lista').textContent = '';
+  const ver = datos.filter(r => normalizar(r.nombre + ' ' + r.lugar).includes(q));
+  if (!ver.length) {
+    $('lista').textContent = datos.length ? 'No hay coincidencias.' : 'Aún no hay nadie anotado.';
+    return;
+  }
+  for (const r of ver) {
+    const li = document.createElement('li');
+    const d = document.createElement('div');
+    const b = document.createElement('strong');
+    const small = document.createElement('small');
+    const acciones = document.createElement('span');
+    const editar = document.createElement('button');
+    const eliminar = document.createElement('button');
+    b.textContent = r.nombre;
+    small.textContent = r.lugar + ' · ' + fechaLegible(r.fecha);
+    acciones.id = 'acciones';
+    editar.type = eliminar.type = 'button';
+    editar.className = 'editar';
+    editar.textContent = 'Editar';
+    editar.onclick = () => {
+      editandoId = r.id;
+      $('n').value = r.nombre;
+      $('l').value = r.lugar;
+      $('guardar').textContent = 'Actualizar registro';
+      $('cancelar').style.display = 'inline-block';
+      say('Editando a ' + r.nombre + '.');
+      $('n').focus();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+    eliminar.textContent = borrarId === r.id ? '¿Confirmar?' : 'Eliminar';
+    eliminar.onclick = async () => {
+      if (borrarId !== r.id) {
+        borrarId = r.id;
+        pintar();
+        return;
+      }
+      if (!confirm('¿Seguro que deseas eliminar el registro de ' + r.nombre + '?')) {
+        borrarId = null; pintar(); return;
+      }
+      eliminar.disabled = true;
+      try {
+        await deleteDoc(doc(db, 'regalitos', r.id));
+        borrarId = null;
+        if (editandoId === r.id) limpiarEdicion();
+        say('Registro eliminado correctamente.');
+      } catch (error) {
+        console.error(error);
+        say('No se pudo eliminar. Revisa los permisos de Firebase.');
+        borrarId = null;
+      }
+      pintar();
+    };
+    d.append(b, small);
+    acciones.append(editar, eliminar);
+    li.append(d, acciones);
+    $('lista').append(li);
+  }
+}
+
+$('q').addEventListener('input', pintar);
+$('cancelar').addEventListener('click', () => { limpiarEdicion(); say('Edición cancelada.'); });
+$('f').addEventListener('submit', async e => {
+  e.preventDefault();
+  const nombre = $('n').value.trim();
+  const lugar = $('l').value.trim();
+  if (!nombre || !lugar) return say('Escribe el nombre y de dónde es.');
+  const duplicado = datos.some(r => r.id !== editandoId && normalizar(r.nombre) === normalizar(nombre) && normalizar(r.lugar) === normalizar(lugar));
+  if (duplicado) return say('Esa persona ya está registrada.');
+  $('guardar').disabled = true;
+  say(editandoId ? 'Actualizando registro…' : 'Guardando registro…');
+  try {
+    if (editandoId) {
+      await updateDoc(doc(db, 'regalitos', editandoId), { nombre, lugar });
+      say('Registro actualizado correctamente.');
+    } else {
+      await addDoc(registrosRef, { nombre, lugar, fecha: Date.now() });
+      say('Registro guardado correctamente.');
+    }
+    limpiarEdicion();
+  } catch (error) {
+    console.error(error);
+    say('No se pudo guardar. Revisa la conexión y las reglas de Firestore.');
+  } finally {
+    $('guardar').disabled = false;
+  }
+});
+
+// onSnapshot mantiene la lista sincronizada en todos los dispositivos.
+const consulta = query(registrosRef, orderBy('fecha', 'desc'));
+unsubscribe = onSnapshot(consulta, snapshot => {
+  datos = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+  $('guardar').disabled = false;
+  say('Conectado. Los cambios se sincronizan automáticamente.');
+  pintar();
+}, error => {
+  console.error(error);
+  say('No se pudo conectar con Firebase. Verifica las reglas de la colección "regalitos".');
+  $('lista').textContent = 'Error al cargar los registros.';
+});
+</script>
+</body>
+</html>
