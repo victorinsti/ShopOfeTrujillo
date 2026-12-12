@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Regalitos Shop Ofe Trujillo</title>
+<meta name="claude:search" content="Registro de las personas que ya llevan regalitos de Shop Ofe Trujillo. Se anota el nombre y de dónde son, se busca, se cuenta y se puede borrar. Estilo boutique en fucsia, blanco y dorado.">
+<link id="fuente" href="https://fonts.googleapis.com/css2?family=Gloock&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
+<style id="estilo">
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#fff5fa;--card:#fff;--ink:#3d0a26;--pink:#d6006d;--gold:#c99a2e;--on:#fff}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#1f0714;--card:#321022;--ink:#ffe8f3;--pink:#ff4fa3;--gold:#e6bd5c;--on:#24000f}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#1f0714;--card:#321022;--ink:#ffe8f3;--pink:#ff4fa3;--gold:#e6bd5c;--on:#24000f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif}
+main{max-width:34rem;margin:auto;padding:1.5rem 1rem}
+h1{font:2.2rem/1.1 Gloock,Georgia,serif;color:var(--pink);margin:0 0 .4rem}
+header{border-bottom:3px double var(--gold);padding-bottom:1rem;margin-bottom:1.2rem}
+p{margin:.3rem 0}
+label{display:block;font-weight:600;margin:.8rem 0 .25rem}
+input{width:100%;font:inherit;padding:.75rem;border:1.5px solid var(--gold);border-radius:.5rem;background:var(--card);color:var(--ink)}
+button{font:inherit;font-weight:600;border:0;border-radius:2rem;cursor:pointer;padding:.8rem 1.2rem;background:var(--pink);color:var(--on)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#guardar{width:100%;margin-top:1rem}
+h2{font:1.4rem Gloock,Georgia,serif;margin:2rem 0 .6rem}
+ul{list-style:none;padding:0}
+li{display:flex;gap:.8rem;align-items:center;background:var(--card);margin:.6rem 0;padding:.8rem 1rem;border-left:6px solid var(--pink);border-radius:.3rem 1.5rem 1.5rem .3rem}
+li::before{content:"";flex:none;width:.7rem;height:.7rem;border-radius:50%;border:2px solid var(--gold)}
+li div{flex:1;min-width:0;overflow-wrap:anywhere}
+li small{display:block}
+li button{background:none;color:var(--pink);padding:.4rem}
+</style>
+</head>
+<body>
+<template id="t"><main>
+<header>
+<h1>Regalitos de Shop Ofe Trujillo</h1>
+<p>Anota a cada persona que ya lleva su regalito.</p>
+</header>
+<form id="f">
+<label for="n">Nombre</label><input id="n" maxlength="80" required autocomplete="off">
+<label for="l">¿De dónde es?</label><input id="l" maxlength="80" required autocomplete="off" placeholder="Ciudad, colonia o municipio">
+<button id="guardar" disabled>Guardar registro</button>
+<p id="msg" role="status">Cargando…</p>
+</form>
+<h2 id="total">Registrados</h2>
+<label for="q">🔍 Buscar cliente</label><input id="q" type="search" placeholder="Escribe el nombre o de dónde es" autocomplete="off">
+<ul id="lista"></ul>
+</main></template>
+<script type="application/json" id="datos">[{"id":"r179710338957296by","nombre":"Sol","lugar":"Mina","fecha":1797103389572}]</script>
+<script id="app">document.body.prepend(document.getElementById('t').content.cloneNode(true));
+
+const $=id=>document.getElementById(id);
+let datos=JSON.parse(document.getElementById('datos').textContent),art=null,borrar=null;
+const say=t=>$('msg').textContent=t;
+function pintar(){
+  const plano=t=>t.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
+  const q=plano($('q').value.trim());
+  $('total').textContent='Registrados: '+datos.length;
+  $('lista').textContent='';
+  const ver=datos.filter(r=>plano(r.nombre+' '+r.lugar).includes(q));
+  if(!ver.length){$('lista').textContent=datos.length?'No hay coincidencias.':'Aún no hay nadie anotado.';return}
+  for(const r of ver){
+    const li=document.createElement('li'),d=document.createElement('div'),b=document.createElement('strong'),s=document.createElement('small'),x=document.createElement('button');
+    b.textContent=r.nombre;
+    s.textContent=r.lugar+', '+new Date(r.fecha).toLocaleDateString('es-MX');
+    x.type='button';x.disabled=!art;x.textContent=borrar===r.id?'¿Seguro? Borrar':'Borrar';
+    x.onclick=async()=>{
+      if(borrar!==r.id){borrar=r.id;pintar();return}
+      await guardar(datos.filter(o=>o.id!==r.id),'No se pudo borrar. Intenta de nuevo.');
+    };
+    d.append(b,s);li.append(d,x);$('lista').append(li);
+  }
+}
+$('q').oninput=pintar;
+$('f').onsubmit=async e=>{
+  e.preventDefault();
+  const nombre=$('n').value.trim(),lugar=$('l').value.trim();
+  if(!nombre||!lugar){say('Escribe el nombre y de dónde es.');return}
+  if(datos.some(r=>r.nombre.toLowerCase()===nombre.toLowerCase()&&r.lugar.toLowerCase()===lugar.toLowerCase())){say('Esa persona ya está registrada.');return}
+  if(await guardar([{id:'r'+Date.now(),nombre,lugar,fecha:Date.now()},...datos],'No se pudo guardar. Intenta de nuevo.')){$('f').reset();say('Registro guardado.')}
+};
+function pagina(lista){
+  const json=JSON.stringify(lista).replace(/</g,'\\u003c');
+  const meta=[...document.querySelectorAll('meta[name="claude:search"]')][0];
+  return '<!doctype html><html lang="es-MX"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Regalitos Shop Ofe Trujillo</title>'+(meta?meta.outerHTML:'')+document.getElementById('fuente').outerHTML+document.getElementById('estilo').outerHTML+'</head><body>'+document.getElementById('t').outerHTML+'<script type="application/json" id="datos">'+json+'<\/script>'+document.getElementById('app').outerHTML+'</body></html>';
+}
+async function guardar(lista,error){
+  if(!art)return false;
+  $('guardar').disabled=true;say('Guardando…');
+  try{await art.publish(pagina(lista));datos=lista;borrar=null;pintar();$('guardar').disabled=false;return true}
+  catch(e){say(e?.code==='conflict'?'Hubo un cambio en otro dispositivo. Revisa la lista y vuelve a intentar.':error);$('guardar').disabled=false;return false}
+}
+pintar();
+(async()=>{
+  art=await window.claude?.use('artifact');
+  if(!art){say('Aquí solo puedes consultar. Para guardar, abre la página con tu cuenta de claude.ai.');return}
+  say('');$('guardar').disabled=false;pintar();
+})();
+</script>
+</body>
+</html>
