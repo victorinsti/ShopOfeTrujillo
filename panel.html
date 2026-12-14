@@ -1999,8 +1999,86 @@ try{
     console.warn("Firebase Messaging no disponible en este dispositivo:",error);
 }
 
+
 const db=
     getFirestore(app);
+
+// REGISTRO DE EMPLEADAS EN FIRESTORE
+// El acceso.html actual valida usuario/contraseña contra el documento
+// empleados/{usuario}; por eso el registro debe guardar ese mismo esquema.
+window.registrarEmpleadoBD = async function () {
+    const valor = id => (document.getElementById(id)?.value || "").trim();
+
+    const usuario = valor("regUser").toLowerCase();
+    const nombre = valor("regNombre");
+    const pass = valor("regPass");
+    const puesto = valor("regPuesto");
+    const telefono = valor("regTelefono");
+    const horario = valor("regHorario");
+    const area = valor("regArea");
+    const empleadoId = valor("regID");
+
+    if (!usuario || !nombre || !pass || !puesto || !telefono || !empleadoId) {
+        alert("Completa usuario, nombre, contraseña, puesto, teléfono e ID.");
+        return;
+    }
+
+    if (!/^[a-z0-9._-]{3,30}$/.test(usuario)) {
+        alert("El usuario debe tener entre 3 y 30 caracteres: letras minúsculas, números, punto, guion o guion bajo.");
+        return;
+    }
+
+    const boton = document.querySelector('button[onclick="registrarEmpleadoBD()"]');
+    if (boton) {
+        boton.disabled = true;
+        boton.textContent = "Guardando...";
+    }
+
+    try {
+        const ref = doc(db, "empleados", usuario);
+        const existente = await getDoc(ref);
+
+        if (existente.exists()) {
+            alert("Ya existe una empleada con ese usuario. Elige otro usuario.");
+            return;
+        }
+
+        await setDoc(ref, {
+            user: usuario,
+            nombre,
+            pass,
+            puesto,
+            telefono,
+            horario: horario || "Por definir",
+            area: area || "General",
+            id: empleadoId,
+            estado: "Activo",
+            creadoEn: new Date().toISOString()
+        });
+
+        // Mantener actualizada la lista local usada por algunos módulos del panel.
+        if (Array.isArray(window.empleados)) {
+            window.empleados.push({ user: usuario, nombre, telefono, puesto, area });
+        }
+
+        ["regUser", "regNombre", "regPass", "regPuesto", "regTelefono", "regArea", "regID"]
+            .forEach(campo => {
+                const input = document.getElementById(campo);
+                if (input) input.value = "";
+            });
+
+        alert("¡Empleada registrada correctamente en Firebase! Ya puede iniciar sesión con su usuario y contraseña.");
+    } catch (error) {
+        console.error("Error al registrar empleada:", error);
+        alert("No se pudo guardar la empleada en Firebase. Código: " +
+            (error.code || "sin código") + "\\n" + (error.message || error));
+    } finally {
+        if (boton) {
+            boton.disabled = false;
+            boton.textContent = "💾 Guardar en Base de Datos";
+        }
+    }
+};
 
 
 if(
